@@ -25,6 +25,7 @@ const T = {
   sets: [],
   rounds: [],         // [{id, name, kind: "tags"|"rating", categories}]
   round: null,        // the round being sorted; T.cats are its categories
+  copyOff: new Set(), // category ids unticked in "Copy into category folders" (forgotten on reload)
 };
 try { T.round = localStorage.getItem("bgs-tag-round"); } catch { /* private mode */ }
 try { T.showFlash = localStorage.getItem("bgs-tag-flash") !== "off"; } catch { /* private mode */ }
@@ -372,7 +373,58 @@ function renderUsePage() {
   sel.replaceChildren(...opts.map(([v, label]) => { const o = el("option", null, label); o.value = v; return o; }));
   if (opts.some(([v]) => v === keep)) sel.value = keep;
   $("#layoutRow").hidden = usable.length < 2;
+  renderCopyCats();
   renderFolders();
+}
+
+// The rounds that make the folders, outermost first.
+const copyLevels = () => ($("#folderLayout").value || T.round).split(",");
+const copyRounds = () => copyLevels().map((id) => T.rounds.find((r) => r.id === id)).filter(Boolean);
+
+// Which categories to copy: all of them unless unticked.
+function renderCopyCats() {
+  const rounds = copyRounds();
+  $("#copyCats").replaceChildren(...rounds.map((r) => {
+    const group = el("div");
+    if (rounds.length > 1) group.append(el("span", "use-round-name", r.name));
+    group.append(...r.categories.map((cat) => {
+      const label = el("label", "check");
+      const box = el("input");
+      box.type = "checkbox";
+      box.dataset.cat = cat.id;
+      label.append(box, chip(cat), el("b", null, T.items.filter((it) => it.allTags.includes(cat.id)).length.toLocaleString()));
+      return label;
+    }));
+    return group;
+  }));
+  updateCopyCats();
+}
+
+// Ticks, the all/none link and the picture count, without rebuilding the boxes (keeps keyboard focus).
+function updateCopyCats() {
+  const rounds = copyRounds();
+  const ids = rounds.flatMap((r) => r.categories.map((c) => c.id));
+  for (const box of $$("#copyCats input")) {
+    box.checked = !T.copyOff.has(box.dataset.cat);
+    box.closest(".check").classList.toggle("off", !box.checked);
+  }
+  $("#copyCatsAll").textContent = ids.some((id) => T.copyOff.has(id)) ? "Select all" : "Select none";
+  $("#copyCatsAll").hidden = ids.length < 2;
+  const untagged = $("#inclUntagged").checked;
+  const n = T.items.filter((it) => rounds.every((r) => {
+    const tags = r.categories.filter((c) => it.allTags.includes(c.id));
+    return tags.length ? tags.some((c) => !T.copyOff.has(c.id)) : untagged;
+  })).length;
+  $("#copyInfo").textContent = `${n.toLocaleString()} of ${plural(T.items.length, "picture")} will be copied.`;
+  $("#copyBtn").disabled = !n;
+}
+
+function setCopyCats(ids, on) {
+  for (const id of ids) {
+    if (on) T.copyOff.delete(id);
+    else T.copyOff.add(id);
+  }
+  updateCopyCats();
 }
 
 function renderProgress() {
@@ -1195,11 +1247,13 @@ async function rescan(manual) {
 }
 
 async function copyIntoFolders() {
-  if (!T.items.some((it) => it.allTags.length) && !$("#inclUntagged").checked) { toast("Tag some images first."); return; }
   if (!T.dest && !(await chooseDest())) return;
   const busy = toast("Copying…", "info", 600000);
-  const levels = ($("#folderLayout").value || T.round).split(",");
-  const r = await act(() => api("/api/tag/copy", { include_untagged: $("#inclUntagged").checked, levels }));
+  const body = { include_untagged: $("#inclUntagged").checked, levels: copyLevels() };
+  const ids = copyRounds().flatMap((x) => x.categories.map((c) => c.id));
+  const picked = ids.filter((id) => !T.copyOff.has(id));
+  if (picked.length < ids.length) body.only = picked;
+  const r = await act(() => api("/api/tag/copy", body));
   busy.remove();
   if (!r) return;
   let msg = `Copied ${plural(r.copied, "image")} into category folders.`;
@@ -1524,6 +1578,13 @@ function wire() {
   const csv = () => download(`/api/tag/csv?t=${encodeURIComponent(TOKEN)}`);
   $("#csvBtn").addEventListener("click", csv);
   $("#copyBtn").addEventListener("click", copyIntoFolders);
+  $("#folderLayout").addEventListener("change", renderCopyCats);
+  $("#inclUntagged").addEventListener("change", updateCopyCats);
+  $("#copyCats").addEventListener("change", (e) => setCopyCats([e.target.dataset.cat], e.target.checked));
+  $("#copyCatsAll").addEventListener("click", () => {
+    const ids = copyRounds().flatMap((r) => r.categories.map((c) => c.id));
+    setCopyCats(ids, ids.some((id) => T.copyOff.has(id)));
+  });
   $("#finderBtn").addEventListener("click", () => finderTags(false));
   $("#finderRemove").addEventListener("click", () => finderTags(true));
 
