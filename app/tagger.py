@@ -762,8 +762,11 @@ class Tagger:
                             *["; ".join(c["name"] for c in r["categories"] if c["id"] in t) for r in self.rounds], p])
         return ("﻿" + buf.getvalue()).encode("utf-8")  # BOM so Excel/Numbers read accents correctly
 
-    def copy_into_folders(self, dest: Path, include_untagged: bool = False, levels: list[str] | None = None) -> dict:
-        """Copy pictures into dest/<round 1 category>[/<round 2 category>...] (the rounds in `levels`)."""
+    def copy_into_folders(self, dest: Path, include_untagged: bool = False, levels: list[str] | None = None,
+                          only: list[str] | None = None) -> dict:
+        """Copy pictures into dest/<round 1 category>[/<round 2 category>...] (the rounds in `levels`).
+
+        `only` limits the copy to those category ids. None means every category."""
         dest = dest.expanduser().resolve()
         with self.lock:
             rounds = [r for rid in (levels or [self.rounds[0]["id"]]) for r in self.rounds if r["id"] == rid]
@@ -774,16 +777,18 @@ class Tagger:
                 t = set(self.tags.get(p, []))
                 paths = [""]
                 for r in rounds:
-                    names = [_safe_folder_name(c["name"]) for c in r["categories"] if c["id"] in t]
+                    tagged = [c for c in r["categories"] if c["id"] in t]
+                    names = [_safe_folder_name(c["name"]) for c in tagged if only is None or c["id"] in only]
                     if not names:
-                        if not include_untagged:
+                        # Tagged only with categories that were left out isn't the same as untagged.
+                        if tagged or not include_untagged:
                             paths = []
                             break
                         names = ["Untagged"]
                     paths = [f"{a}/{n}" if a else n for a in paths for n in names]
                 jobs += [(Path(p), folder) for folder in paths]
         if not jobs:
-            raise ValueError("Nothing is tagged yet.")
+            raise ValueError("Nothing is tagged yet." if only is None else "No pictures are in the categories you picked.")
         dest.mkdir(parents=True, exist_ok=True)
         (dest / SORTED_MARKER).write_text("Created by Background Studio's Sort & tag. "
                                           "This folder is skipped when adding folders to tag.\n", "utf-8")

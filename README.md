@@ -332,7 +332,8 @@ back, or add the same folder again later, you carry on where you left off. To us
 * **Download spreadsheet (CSV):** one row per picture, with a column for each category. Opens in
   Numbers or Excel.
 * **Copy into category folders:** pictures are *copied* (never moved) into the **Sorted copies go
-  to** folder (asked for the first time only), one folder per category. Nothing in the
+  to** folder (asked for the first time only), one folder per category. Untick categories under
+  **Categories to copy** to leave them out, e.g. just *Yes* and *Maybe*. Nothing in the
   destination is ever replaced. Re-running only copies what's new. A picture with two tags is copied into both folders.
 * **Add as Finder tags…:** adds your category names as macOS Finder tags on the original files, so
   you can find them in Finder's sidebar and in Spotlight. This changes only the files' tag labels,

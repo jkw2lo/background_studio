@@ -525,7 +525,10 @@ def tag_copy():
     if not dest:
         raise ValueError("Choose a folder for the sorted copies first.")
     levels = [str(x) for x in body.get("levels") or []]
-    return jsonify(tagger.copy_into_folders(Path(dest), bool(body.get("include_untagged")), levels))
+    only = body.get("only")  # category ids; left out means every category
+    if only is not None:
+        only = [str(x) for x in only]
+    return jsonify(tagger.copy_into_folders(Path(dest), bool(body.get("include_untagged")), levels, only))
 
 
 @app.post("/api/tag/finder")

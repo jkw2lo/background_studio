@@ -280,8 +280,14 @@
               <label class="field-label" for="folderLayout">Folders by</label>
               <select id="folderLayout"></select>
             </div>
+            <div class="block-head copy-cats-head">
+              <span class="field-label" id="copyCatsLabel">Categories to copy</span>
+              <button type="button" class="linkish" id="copyCatsAll"></button>
+            </div>
+            <div class="copy-cats" id="copyCats" role="group" aria-labelledby="copyCatsLabel"></div>
             <label class="check small-check"><input type="checkbox" id="inclUntagged"><span>Also copy untagged pictures into “Untagged”</span></label>
             <button type="button" class="primary" id="copyBtn">Copy into category folders</button>
+            <p class="hint copy-info" id="copyInfo" aria-live="polite"></p>
           </div>
 
           <div class="option-card">
